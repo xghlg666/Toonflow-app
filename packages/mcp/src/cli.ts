@@ -38,7 +38,8 @@ const usage = `toonflow：通过 MCP 操作正在运行的 Toonflow。所有命�
   toonflow call <工具名> [--args <JSON 或 @文件>]
   toonflow skill install [--dir <Skill 目录>]（可重复）
 
-全局选项：--directory <工作区绝对路径> 覆盖登录时保存的工作区。
+全局选项：--directory <工作区绝对路径> 覆盖登录时保存的工作区；--connection <连接ID> 指定目标页面（来自 status）。
+call 与 schema 默认不带工作区，需要时显式传 --directory。
 `;
 
 const configPath = resolve(homedir(), ".toonflow", "cli.json");
@@ -110,7 +111,7 @@ async function main() {
       image: { type: "string", multiple: true }, "first-frame": { type: "string" }, "last-frame": { type: "string" },
       duration: { type: "string" }, resolution: { type: "string" }, ratio: { type: "string" }, size: { type: "string" }, mode: { type: "string" },
       sound: { type: "boolean" }, "no-sound": { type: "boolean" }, voice: { type: "string" }, format: { type: "string" }, speed: { type: "string" },
-      other: { type: "string" }, request: { type: "string" }, args: { type: "string" }, session: { type: "string" }, dir: { type: "string", multiple: true },
+      connection: { type: "string" }, other: { type: "string" }, request: { type: "string" }, args: { type: "string" }, session: { type: "string" }, dir: { type: "string", multiple: true },
     },
   });
   const [command, action, ...rest] = positionals;
@@ -162,7 +163,10 @@ async function main() {
   const session = await connect(config);
   const call = async (name: string, args: unknown, needsDirectory = true) => {
     if (needsDirectory && !directory) throw new Error("请用 --directory 指定工作区，或在 toonflow login 时保存");
-    const result = await session.client.callTool({ name, arguments: name === "getAppState" ? {} : { target: directory ? { directory } : {}, args } }, { timeout: 30 * 60_000 });
+    // needsDirectory 为 false 的调用（界面操作、通用直通）只在显式传入 --directory 时带工作区，避免默认工作区与目标页面不一致。
+    const targetDirectory = needsDirectory || values.directory ? directory : undefined;
+    const target = { ...(targetDirectory ? { directory: targetDirectory } : {}), ...(values.connection ? { connectionId: values.connection } : {}) };
+    const result = await session.client.callTool({ name, arguments: name === "getAppState" ? {} : { target, args } }, { timeout: 30 * 60_000 });
     const text = (result.content as { type: string; text?: string }[] | undefined)?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "";
     if (result.isError) throw new Error(text || `${name} 调用失败`);
     try { return JSON.parse(text) as unknown; } catch { return text; }
