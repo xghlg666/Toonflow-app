@@ -12,7 +12,8 @@
     }
   },
   "bin": {
-    "toonflow-mcp": "./src/stdio.ts"
+    "toonflow-mcp": "./src/stdio.ts",
+    "toonflow": "./src/cli.ts"
   },
   "scripts": {
     "build": "bun scripts/build.ts",

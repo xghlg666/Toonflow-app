@@ -134,7 +134,7 @@ const presets = [
   { kind: "media", id: "metaso", label: "秘塔", source: metasoSource },
   { kind: "media", id: "compshare", label: "优刻得", source: compshareSource },
   { kind: "text", id: "qwenTokenPlan", label: "阿里 Token Plan", source: qwenTokenPlanSource },
-  { kind: "media", id: "qwenTokenPlanMedia", label: "阿里 Token Plan（图片/视频）", source: qwenTokenPlanMediaSource },
+  { kind: "media", id: "qwenTokenPlanMedia", label: "阿里 Token Plan（图片/视频/语音）", source: qwenTokenPlanMediaSource },
 ];
 const availablePresets = computed(() => presets.filter(item => item.kind === props.kind));
 const method = ref("manual");
