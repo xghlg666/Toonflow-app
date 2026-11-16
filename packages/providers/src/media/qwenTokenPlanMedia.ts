@@ -6,6 +6,8 @@
  * - 万相3.0 视频 https://help.aliyun.com/zh/model-studio/wan3-video-generation-api-reference
  * - HappyHorse 图生/参考生视频 https://help.aliyun.com/zh/model-studio/happyhorse-image-to-video-api-reference
  * - 万相2.7 图像 https://help.aliyun.com/zh/model-studio/wan-image-generation-and-editing-api-reference
+ * - 语音合成接入 https://platform.qianwenai.com/docs/token-plan/best-practices/speech-synthesis
+ * - 语音合成 HTTP API https://platform.qianwenai.com/docs/api-reference/speech-synthesis/qwen-audio-tts/http-api
  */
 const rules = [
   {
@@ -24,7 +26,28 @@ const rules = [
   },
 ] as const;
 
-const version = "1.0.0";
+const version = "1.1.0";
+
+// 节点格式名 → 接口 format 与结果 MIME。
+const audioFormats: Record<string, { format: string; mimeType: string }> = {
+  mp3: { format: "mp3", mimeType: "audio/mpeg" },
+  wav: { format: "wav", mimeType: "audio/wav" },
+  pcm: { format: "pcm", mimeType: "audio/pcm" },
+  opus: { format: "opus", mimeType: "audio/ogg" },
+  ogg_opus: { format: "opus", mimeType: "audio/ogg" },
+};
+
+// ACT: Token Plan 没有查价接口，官方也未公布媒体模型的 Credits 单价。此表只收录能找到的数字，来源为第三方文章、未经校准；
+// 未收录的模型不估价（getPrice 返回 null）。用控制台的用量统计核对后直接修改这里。
+const creditRates: { image: Record<string, number>; videoPerSecond: Record<string, number>; audioPer10kChars: Record<string, number> } = {
+  image: { "wan2.7-image": 50 },
+  videoPerSecond: { "happyhorse-1.1-t2v": 20, "happyhorse-1.1-i2v": 20, "happyhorse-1.1-r2v": 20 },
+  audioPer10kChars: {},
+};
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
 
 type ReferencedVideoRequest = VideoRequest & {
   referenceOrder?: ({ type: "image" | "video" | "audio"; index: number } | { type: "firstFrame" | "lastFrame" | "text" })[];
@@ -111,12 +134,13 @@ function imageSize(request: ImageRequest, isWan: boolean) {
 
 export default {
   id: "qwenTokenPlanMedia",
-  label: "阿里 Token Plan（图片/视频）",
+  label: "阿里 Token Plan（图片/视频/语音）",
   icon: "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkJhaUxpYW48L3RpdGxlPjxwYXRoIGQ9Ik02LjMzNiA4LjkxOXY2LjE2Mmw1LjMzNS0zLjA4M0w2LjMzNyA4LjkyeiIgZmlsbD0iIzFDNTRFMyI+PC9wYXRoPjxwYXRoIGQ9Ik0yMS4zOTQgNS4yODhzLS4wMDYtLjAwNi0uMDEtLjAwNkwxNy4wMSAyLjc1NCA2LjMzNiA4LjkybDUuMzM1IDMuMDgyIDkuNzAxLTUuNi4wMTYtLjAxYS42MzUuNjM1IDAgMDAuMDA2LTEuMXYtLjAwM3oiIGZpbGw9IiNBQTlBRkYiPjwvcGF0aD48cGF0aCBkPSJNMjEuNzEgMTIuNDY1YS42Mi42MiAwIDAwLS4zMTYuMDg1cy0uMDA2IDAtLjAwOS4wMDNsLTQuMzc1IDIuNTI4IDUuMDUgMi45MTVoLjAwNmEyLjA2IDIuMDYgMCAwMC4yOC0xLjA0di0zLjg1NWEuNjM3LjYzNyAwIDAwLS42MzYtLjYzNnoiIGZpbGw9IiMwMEVBRDEiPjwvcGF0aD48cGF0aCBkPSJNMjIuMDYgMTcuOTk2bC01LjA1LTIuOTE1TDYuMzQgMjEuMjQybDQuMjcgMi40NjVzLjAxNi4wMDYuMDIyLjAxMmEyLjEwMiAyLjEwMiAwIDAwMi4wOTMgMGMuMDA2LS4wMDMuMDE2LS4wMDYuMDIyLS4wMTJsOC41MzgtNC45M2MuMDAzIDAgLjAwNi0uMDAzLjAxLS4wMDYuMzIxLS4xODMuNTg5LS40NS43NzUtLjc3MmgtLjAwNmwtLjAwNC0uMDAzeiIgZmlsbD0iIzAwQ0VDOSI+PC9wYXRoPjxwYXRoIGQ9Ik0xMS42NzIgMTEuOTk4bC01LjMzNiAzLjA4My0xLjQ0NC44MzItMy42MDUgMi4wODNIMS4yOGMuMTczLjMwMy40MTYuNTU1LjcwOS43MzhsLjA3OC4wNDQuMDE2LjAxLjAyLjAxMiA0LjIzMiAyLjQ0MiAxMC42NzEtNi4xNjEtNS4zMzUtMy4wODJ6IiBmaWxsPSIjMDBFQUQxIj48L3BhdGg+PHBhdGggZD0iTTEyLjc0LjI5Yy0uMS0uMDYtLjIwOC0uMTA3LS4zMTUtLjE0OC0uMDItLjAwNi0uMDM4LS4wMTYtLjA1Ny0uMDIyYTIuMTIxIDIuMTIxIDAgMDAtLjctLjEyYy0uMjMzIDAtLjQ1Ny4wMzgtLjY2OC4xMWwtLjAzMS4wMWEyLjE5NiAyLjE5NiAwIDAwLS4zNzIuMTdMMi4wNjggNS4yMjJzLS4wMDMgMC0uMDA2LjAwM2MtLjMyNC4xODMtLjU5Mi40NTEtLjc4MS43NzNoLjAwNmw1LjA0OSAyLjkxOEwxNy4wMSAyLjc1OCAxMi43NC4yOXoiIGZpbGw9IiM3MzQ3RkYiPjwvcGF0aD48cGF0aCBkPSJNMS4yODcgNi4wMDFIMS4yOEEyLjA2IDIuMDYgMCAwMDEgNy4wNDF2OS45MTVjMCAuMzc4LjEuNzM1LjI4IDEuMDQzaC4wMDdsNS4wNDktMi45MThWOC45MTlsLTUuMDUtMi45MTh6IiBmaWxsPSIjMDQyM0RBIj48L3BhdGg+PC9zdmc+",
   version,
-  readme: `阿里云百炼 Token Plan 套餐内的图片与视频模型，使用套餐专属 API Key（sk-sp- 开头），与文本模型共用同一把 Key。
+  readme: `阿里云百炼 Token Plan 套餐内的图片、视频与语音合成模型，使用套餐专属 API Key（sk-sp- 开头），与文本模型共用同一把 Key。
 
-- 视频：万相 3.0、HappyHorse 1.1（文生、图生、参考生）；图片：千问 Image 3.0 Pro、万相 2.7。
+- 视频：万相 3.0、HappyHorse 1.1（文生、图生、参考生）；图片：千问 Image 3.0 Pro、万相 2.7；语音：Qwen Audio 3.0 TTS Plus。
+- 语音合成在模型参数里选择音色，也可以直接输入复刻音色的 ID；「朗读指令」用于指定方言、情绪或角色。
 - 视频生成消耗的套餐额度明显高于图片，结果地址 24 小时内有效，生成后会自动下载到工作区。
 - 官方条款限定 Token Plan 仅供订阅者本人在交互式工具中使用，请自行评估使用范围。`,
   rules,
@@ -180,7 +204,85 @@ export default {
       imageSizes: ["1K", "2K", "4K"],
       imageRatios: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"],
     },
+    {
+      id: "qwen-audio-3.0-tts-plus",
+      label: "Qwen Audio 3.0 TTS Plus",
+      type: "audio",
+      voices: [
+        { title: "龙安灵心（女声·温暖）", voice: "longanlingxin" },
+        { title: "龙安鲁风（男声·开朗）", voice: "longanlufeng" },
+      ],
+      // ACT: 音频节点暂无音色选择，用模型参数提供；宿主直接传入 voice 时以 voice 为准。
+      rules: [
+        {
+          type: "select",
+          field: "voice",
+          title: "音色",
+          value: "longanlingxin",
+          options: [
+            { label: "龙安灵心（女声·温暖）", value: "longanlingxin" },
+            { label: "龙安鲁风（男声·开朗）", value: "longanlufeng" },
+          ],
+          props: { filterable: true, allowCreate: true, defaultFirstOption: true, placeholder: "选择音色或输入复刻音色 ID" },
+        },
+        {
+          type: "input",
+          field: "instruction",
+          title: "朗读指令",
+          value: "",
+          props: { placeholder: "可选，例如：用温柔缓慢的语气；请讲上海话" },
+        },
+      ],
+    },
   ] satisfies ProviderModel[],
+  async getPrice(request: ProviderPriceRequest): Promise<ProviderPrice | null> {
+    const credits = request.type === "image" ? (creditRates.image[request.model] ?? NaN) * (request.n ?? 1)
+      : request.type === "video" ? (creditRates.videoPerSecond[request.model] ?? NaN) * (request.duration ?? NaN)
+      : (creditRates.audioPer10kChars[request.model] ?? NaN) * (request.text ?? "").length / 10000;
+    if (!Number.isFinite(credits)) return null;
+    return { price: `约 ${Math.ceil(credits)} Credits`, tips: "按第三方公开的数字估算，未经官方确认，也未区分分辨率；实际扣减以 Token Plan 用量统计为准。" };
+  },
+  async generateAudio(request: AudioRequest): Promise<MediaAsset[]> {
+    const apiKey = this.config.apiKey?.trim();
+    if (!apiKey) throw new Error("请填写 API Key");
+    const baseUrl = (this.config.baseUrl?.trim() || "https://token-plan.maas.qianwenaiapi.com").replace(/\/$/, "");
+    const text = request.text?.trim();
+    if (!text) throw new Error("请填写待朗读文本");
+    const other = request.other ?? {};
+    const voice = request.voice?.trim() || (typeof other.voice === "string" && other.voice.trim()) || "longanlingxin";
+    const instruction = typeof other.instruction === "string" ? other.instruction.trim() : "";
+    const output = audioFormats[(request.format ?? "mp3").toLowerCase()];
+    if (!output) throw new Error(`不支持的音频格式：${request.format}`);
+    const language = request.language?.split("-")[0].toLowerCase();
+
+    // ACT: 同步接口，单次合成最多等待 5 分钟。
+    const signal = AbortSignal.any([AbortSignal.timeout(5 * 60_000), ...(this.signal ? [this.signal] : [])]);
+    const response = await this.tool.fetch(`${baseUrl}/api/v1/services/audio/tts/SpeechSynthesizer`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: request.model,
+        input: {
+          text,
+          voice,
+          format: output.format,
+          ...(request.sampleRate ? { sample_rate: request.sampleRate } : {}),
+          // 抽象层：speed 为倍率、pitch 为半音、volume 为 dB；接口：rate 与 pitch 为 0.5-2 的倍率，volume 为 0-100（默认 50）。
+          ...(request.speed !== undefined ? { rate: clamp(request.speed, 0.5, 2) } : {}),
+          ...(request.pitch !== undefined ? { pitch: clamp(2 ** (request.pitch / 12), 0.5, 2) } : {}),
+          ...(request.volume !== undefined ? { volume: clamp(Math.round(50 * 10 ** (request.volume / 20)), 0, 100) } : {}),
+          ...(instruction ? { instruction } : {}),
+          ...(language ? { language_hints: [language] } : {}),
+        },
+      }),
+      signal,
+    });
+    if (!response.ok) throw new Error(`请求失败：HTTP ${response.status}`);
+    const data = await response.json() as { output?: { audio?: { url?: string } } };
+    const url = data?.output?.audio?.url;
+    if (!url) throw new Error(this.tool.errorMessage?.(data) || "语音合成成功但未返回音频地址");
+    return [{ mediaType: "audio", type: "url", url, mimeType: output.mimeType }];
+  },
   async generateImage(request: ImageRequest): Promise<MediaAsset[]> {
     const apiKey = this.config.apiKey?.trim();
     if (!apiKey) throw new Error("请填写 API Key");

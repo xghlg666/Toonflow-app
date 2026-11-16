@@ -14,6 +14,8 @@ const skillPath = z.string().min(1).max(1024);
 const sessionFile = z.string().regex(/^[\w-]+\.jsonl$/);
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const base64 = z.string().max(Math.ceil(maxBytes / 3) * 4).base64();
+const mediaType = z.enum(["image", "video", "audio"]);
+const taskId = z.uuid();
 const sourceFields = {
   source: z.string().min(1).max(maxBytes).optional(),
   url: z.url().max(4096).optional(),
@@ -140,6 +142,28 @@ export const appOperations: {
   },
   {
     name: "renameAgentSession", description: "修改内置 Agent 对话名称；directory 由 target.directory 注入。", method: "PATCH", path: "/api/agent/rename", parameters: z.strictObject({ directory, sessionFile, name: z.string().trim().min(1).max(80) }),
+  },
+  {
+    name: "listTextModels", description: "列出已配置的文本模型及其 providerId、modelId。", method: "GET", path: "/api/ai/models", parameters: z.strictObject({}),
+  },
+  {
+    name: "listMediaModels", description: "列出已配置的图片、视频、音频模型及能力（模式、时长与分辨率、尺寸与比例、音色、专属参数）。", method: "GET", path: "/api/ai/media/models", parameters: z.strictObject({}),
+  },
+  {
+    name: "estimateMedia", description: "对一次媒体生成请求估价，不创建任务、不扣费；供应商无法估价时返回 null。除 mediaType 外的字段与 startMediaTask 相同，directory 由 target.directory 注入。", method: "POST", path: "/api/ai/media/price",
+    parameters: z.looseObject({ directory, mediaType }),
+  },
+  {
+    name: "startMediaTask", description: "不经画布直接提交图片、视频或音频生成，立即返回 taskId；返回只代表已提交，用 getMediaTask 查询结果。taskId 由调用方生成（UUID），重复提交同一 taskId 不会重复生成。其余字段为 providerId、modelId、prompt 及该类型的生成参数（images、firstFrame、duration、resolution、ratio、mode、other 等），素材路径相对工作区。directory 由 target.directory 注入。", method: "POST", path: "/api/ai/media/generate",
+    parameters: z.looseObject({ directory, mediaType, taskId }),
+  },
+  {
+    name: "getMediaTask", description: "查询媒体任务的状态、输出文件或错误；resume 为 true 时让中断的任务继续查询原任务而不重新提交。directory 由 target.directory 注入。", method: "POST", path: "/api/ai/media/tasks/status",
+    parameters: z.strictObject({ directory, taskIds: z.array(taskId).min(1).max(100), resume: z.boolean().optional() }),
+  },
+  {
+    name: "cancelMediaTask", description: "取消进行中的媒体任务；只停止本地等待，已提交到供应商的任务可能仍会计费。directory 由 target.directory 注入。", method: "POST", path: "/api/ai/media/tasks/cancel",
+    parameters: z.strictObject({ directory, taskIds: z.array(taskId).min(1).max(100) }),
   },
 ];
 

@@ -879,6 +879,16 @@
         "vue": "3.5.42",
       },
     },
+    "packages/tools/postProduction": {
+      "name": "@toonflow/tool-post-production",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@toonflow/tools-scaffold": "workspace:*",
+      },
+    },
     "packages/tools/sandbox": {
       "name": "@toonflow/tool-sandbox",
       "version": "2.0.0",
@@ -1609,6 +1619,8 @@
     "@toonflow/tool-ffmpeg": ["@toonflow/tool-ffmpeg@workspace:packages/tools/ffmpeg"],
 
     "@toonflow/tool-plugin-developer": ["@toonflow/tool-plugin-developer@workspace:packages/tools/pluginDeveloper"],
+
+    "@toonflow/tool-post-production": ["@toonflow/tool-post-production@workspace:packages/tools/postProduction"],
 
     "@toonflow/tool-sandbox": ["@toonflow/tool-sandbox@workspace:packages/tools/sandbox"],
 

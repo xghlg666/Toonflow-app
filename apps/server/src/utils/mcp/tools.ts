@@ -20,6 +20,8 @@ import { isWithin, lockWorkspaceFiles, protectWorkspaceRoot, renameWorkspaceFile
 import { getRuntimePlatform } from "@/lib/platform";
 import { thinkingLevels } from "@/lib/modelReasoning";
 
+// 这些应用操作的 directory 由 target.directory 注入，不在 parameters 中填写。
+const injectsDirectory = (path: string) => path.startsWith("/api/agent/") || ["/api/ai/media/price", "/api/ai/media/generate", "/api/ai/media/tasks/status", "/api/ai/media/tasks/cancel"].includes(path);
 const targetSchema = z.strictObject({ connectionId: z.uuid().optional(), directory: z.string().min(1).max(4096).optional(), canvasId: z.string().min(1).max(256).optional() });
 const requestSchema = z.strictObject({ target: targetSchema.optional(), args: z.record(z.string(), z.unknown()) });
 const localMcpRequest = new AsyncLocalStorage<boolean>();
@@ -247,7 +249,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
   tools.push(wrapTool("listAppOperations", "按需查询插件、媒体供应商、素材库和 Agent 历史管理操作及其参数。先查询 schema，再调用 appOperation。", z.toJSONSchema(z.strictObject({ name: z.string().optional() })), async args => {
     return appOperations.filter(item => !args.name || item.name === args.name).map(({ name, description, parameters, path }) => {
       const schema = z.toJSONSchema(parameters);
-      if (path.startsWith("/api/agent/")) {
+      if (injectsDirectory(path)) {
         delete schema.properties?.directory;
         schema.required = schema.required?.filter(key => key !== "directory");
       }
@@ -258,7 +260,7 @@ export async function getMcpTools(): Promise<McpTool[]> {
     const operation = appOperations.find(item => item.name === args.name);
     if (!operation) throw new Error("应用操作不存在，请查询 listAppOperations");
     const parameters = { ...args.parameters as Record<string, unknown> };
-    if (operation.path.startsWith("/api/agent/")) parameters.directory = (await resolveTarget(target)).directory;
+    if (injectsDirectory(operation.path)) parameters.directory = (await resolveTarget(target)).directory;
     const result = await runAppOperation(operation.name, parameters, signal, async details => (await getInstallTarget(target, signal)).confirm(details));
     let refresh = {};
     if (operation.refresh) {

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 const packageRoot = resolve(import.meta.dir, "..");
 const output = resolve(packageRoot, "../../build/mcp");
 const result = await Bun.build({
-  entrypoints: [resolve(packageRoot, "src/index.ts"), resolve(packageRoot, "src/stdio.ts")],
+  entrypoints: [resolve(packageRoot, "src/index.ts"), resolve(packageRoot, "src/stdio.ts"), resolve(packageRoot, "src/cli.ts")],
   outdir: output,
   target: "node",
   format: "esm",
@@ -21,7 +21,7 @@ await writeFile(resolve(output, "package.json"), JSON.stringify({
   version: "0.0.0",
   type: "module",
   exports: { ".": "./index.js", "./skill": { types: "./skill.d.ts", default: "./skills/toonflow/SKILL.md" } },
-  bin: { "toonflow-mcp": "./stdio.js" },
+  bin: { "toonflow-mcp": "./stdio.js", toonflow: "./cli.js" },
   peerDependencies: { express: "^5.2.1" },
 }, null, 2));
 console.log(`MCP 已构建到 ${output}`);
