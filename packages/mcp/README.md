@@ -116,6 +116,7 @@ URI 结构为 `toonflow://skills/<技能名称编码>/<技能内文件路径分�
 
 | 能力 | 调用方式 |
 | --- | --- |
+| 项目管理 | `createProject` 使用 `{ "args": { "directory": "项目文件夹绝对路径", "name": "可选显示名" } }` 创建空项目并写入初始画布，有页面连接时自动打开；目录已存在且非空时改用 `openProject`。本地桌面或开发宿主可用任意本机路径，服务器部署限 `data/workspaces`。 |
 | 应用管理 | `listAppOperations` 使用 `{ "args": {} }` 查询当前 31 项管理操作，或 `{ "args": { "name": "操作名" } }` 查询单项描述和 schema；随后 `appOperation` 使用 `{ "args": { "name": "操作名", "parameters": {} } }` 执行。覆盖插件、技能、媒体供应商、素材库和 Agent 历史；以实际返回的操作列表和 schema 为准。 |
 | 会话管理 | 通过 `appOperation` 调用对应操作，工作目录由 `target.directory` 或指定页面的工作区注入，不在 `parameters` 中另填目录。 |
 | 委托内置 Agent | 按用户请求调用 `runAgent`，`args` 提供 `providerId`、`modelId`、`prompt`，可选 `sessionFile` 继续已有对话；等待本轮完成后返回回复及对话文件。调用会使用配置的模型。 |

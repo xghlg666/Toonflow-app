@@ -26,8 +26,8 @@ description: 通过 Toonflow MCP 操作工作区、实时画布、节点、文�
 
    `args` 按该工具的 schema 填写。`getAppState` 本身使用 `{}`。`target` 及其字段可选；连接 ID 定位界面，目录约束工作区，`canvasId` 校验预期画布。画布修改前建议带齐这三个字段，防止用户手动切换后旧命令修改新画布。
 
-4. 用户需要打开其他项目时使用 `openProject`，完成后重新获取状态；不要复用旧项目的节点 ID。多个连接且目标不明确时，先依据目录定位，再向用户确认歧义。
-5. 没有前端连接时，市场搜索可直接调用。服务端工作区工具需指定 `target.directory`。Linux 部署只能操作 `data/workspaces` 内的工作区。Vue Flow 和节点函数需要打开的 Toonflow 界面。
+4. 项目即普通文件夹，项目列表只是最近打开记录。打开已有项目用 `openProject`；创建新项目用 `createProject`，`args.directory` 传项目文件夹绝对路径（优先用户指定路径；未指定时结合当前 harness 工作目录与用户确认），目录须不存在或为空，成功后自动打开。完成后重新获取状态；不要复用旧项目的节点 ID。多个连接且目标不明确时，先依据目录定位，再向用户确认歧义。
+5. 没有前端连接时，市场搜索可直接调用，`createProject` 只创建文件。服务端工作区工具需指定 `target.directory`。本地桌面或开发宿主可使用任意本机路径；Linux 服务器部署只能操作 `data/workspaces` 内的工作区。Vue Flow 和节点函数需要打开的 Toonflow 界面。
 
 ## 操作画布和节点
 

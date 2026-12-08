@@ -34,8 +34,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     return added;
   }
 
-  async function openProject(path: string, previousDirectory = path, signal?: AbortSignal) {
-    project.value = await addProject(path, undefined, signal, previousDirectory);
+  async function openProject(path: string, previousDirectory = path, signal?: AbortSignal, name?: string) {
+    project.value = await addProject(path, name, signal, previousDirectory);
     pendingAgentMessage.value = null;
   }
 

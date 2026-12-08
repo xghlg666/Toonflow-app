@@ -140,11 +140,12 @@ export function useMcpControl() {
           } else if (request.name === "openProject") {
             const directory = request.args.directory;
             if (typeof directory !== "string" || !directory.trim()) throw new Error("缺少工作目录");
+            const name = typeof request.args.name === "string" && request.args.name.trim() ? request.args.name.trim() : undefined;
             await workspaceControl.value?.flushSave();
             callSignal.throwIfAborted();
             // ACT: 切换项目会取消旧画布调用；当前打开项目命令属于应用层。
             calls.delete(request.callId);
-            await workspaceStore.openProject(directory, directory, callSignal);
+            await workspaceStore.openProject(directory, directory, callSignal, name);
             const openedDirectory = workspaceStore.project?.directory;
             calls.set(request.callId, controller);
             callSignal.throwIfAborted();

@@ -10,7 +10,7 @@ metadata:
 
 # 短剧五阶段流程
 
-把一部短剧从文字做到成片。前三个阶段沿用 `v118workflow` 的方法，制作阶段换成万相 3.0 / HappyHorse 的做法，并补上 `v118workflow` 没有的后期阶段。
+把一部短剧从文字做到成片。前三个阶段沿用 `v118workflow` 的方法，制作阶段换成万相 3.0 / HappyHorse 的做法，并补上 `v118workflow` 没有的后期阶段。文本、图片、视频与语音默认优先使用已填写凭证的阿里 Token Plan（文本 `qwenTokenPlan`，媒体 `qwenTokenPlanMedia`）；用户明确指定其他供应商时按用户选择。
 
 ## 何时用本技能
 

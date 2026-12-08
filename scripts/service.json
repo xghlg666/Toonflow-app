@@ -1,0 +1,25 @@
+{
+  "services": [
+    {
+      "name": "toonflowDesktop",
+      "command": ["C:/Users/qingd/AppData/Local/local.toonflow.desktop/stable/app/Resources/app/startupLauncher.exe"],
+      "dataDirectory": "C:/Users/qingd/AppData/Local/local.toonflow.desktop/stable/data",
+      "runtimeFile": "C:/Users/qingd/AppData/Local/local.toonflow.desktop/stable/app/Resources/desktopRuntime.json",
+      "processMatch": "local.toonflow.desktop",
+      "logFile": "build/desktopService.log",
+      "startupTimeoutMs": 120000
+    }
+  ],
+  "mcp": {
+    "runtimeDirectory": "C:/Users/qingd/AppData/Local/local.toonflow.desktop/stable/data",
+    "serverName": "toonflow",
+    "stdioEntry": "C:/Users/qingd/AppData/Local/local.toonflow.desktop/stable/app/Resources/app/mcp/stdio.js"
+  },
+  "harnesses": [
+    {
+      "name": "opencode",
+      "type": "opencode",
+      "configPath": "~/.config/opencode/opencode.json"
+    }
+  ]
+}

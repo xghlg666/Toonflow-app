@@ -2,7 +2,7 @@ import { resolveRequestLocale, runWithLocale, t } from "@/lib/i18n";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Request } from "express";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
-import { realpath, stat, mkdir, readdir, readFile } from "@toonflow/file";
+import { existsSync, realpath, stat, mkdir, readdir, readFile } from "@toonflow/file";
 import { z } from "zod";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { CanvasContext } from "@toonflow/tools-scaffold/runtime";
@@ -175,6 +175,39 @@ export async function getMcpTools(): Promise<McpTool[]> {
       return name === "getSettings" || name === "updateSettings" ? redactSecrets(result) : result;
     }));
   }
+  const createProjectSchema = z.strictObject({
+    directory: z.string().min(1).max(4096),
+    name: z.string().min(1).max(120).optional(),
+  });
+  tools.push(wrapTool("createProject", t`创建新项目：directory 为项目文件夹绝对路径，须不存在或为空；写入初始画布后在已连接页面自动打开并注册项目列表，已有非空目录请改用 openProject。本地桌面或开发宿主可用任意本机路径，服务器部署仅限 data/workspaces 内。无页面连接时只创建文件，打开时再注册。`, z.toJSONSchema(createProjectSchema), async (input, target, signal) => {
+    const args = createProjectSchema.parse(input);
+    if (!isAbsolute(args.directory)) throw new Error("项目目录必须是绝对路径");
+    const requested = resolve(args.directory);
+    const workspaceRoot = resolve(dirname(conf.path), "workspaces");
+    if (requested === workspaceRoot || isWithin(requested, workspaceRoot)) throw new Error("不能在工作区根目录或其上级目录创建项目");
+    if (!getRuntimePlatform().local) {
+      // 目标可能尚不存在，用最近存在的祖先校验服务器工作区边界。
+      let probe = requested;
+      while (!existsSync(probe)) probe = dirname(probe);
+      if (!isWithin(await realpath(workspaceRoot), await realpath(probe))) throw new Error("服务器部署只能在 data/workspaces 内创建项目");
+    }
+    if (existsSync(requested)) {
+      if (!(await stat(requested)).isDirectory()) throw new Error("项目路径已存在且不是文件夹");
+      if ((await readdir(requested)).length > 0) throw new Error("目录已存在且不为空，请改用 openProject 打开已有项目");
+    }
+    signal.throwIfAborted();
+    await mkdir(requested, { recursive: true });
+    const directory = await realpath(requested);
+    if (!getRuntimePlatform().local && !isWithin(await realpath(workspaceRoot), directory)) throw new Error("服务器部署只能在 data/workspaces 内创建项目");
+    await writeWorkspaceFile(resolve(directory, "画布1.json"), JSON.stringify({ toonflowCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }), true);
+    const name = args.name?.trim() || basename(directory);
+    const connections = listConnections();
+    const connection = target.connectionId ? connections.find(item => item.id === target.connectionId) : connections.length === 1 ? connections[0] : undefined;
+    if (target.connectionId && !connection) throw new Error("指定的 Toonflow 页面未连接，请重新获取 getAppState");
+    if (!connection) return { directory, name, opened: false };
+    await callControl(connection.id, "openProject", { directory, name }, signal);
+    return { directory, name, opened: true };
+  }));
   const canvasStub: CanvasContext = { id: "mcp", tools: [], async call() { throw new Error("尚未绑定画布"); } };
   // ACT: 插件损坏时仍保留应用管理工具，允许读取错误并修复插件。
   const definitions = await createAgentTools(dirname(conf.path), canvasStub, undefined, false).catch(error => {
